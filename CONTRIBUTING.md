@@ -27,6 +27,21 @@ declared peer packages.
   stay install-free inside a DSH profile.
 - Update `CHANGELOG.md` for user-visible changes.
 
+## Releasing
+
+Bump `package.json`, fold the `[Unreleased]` section of `CHANGELOG.md` into
+`[X.Y.Z]`, commit, tag `vX.Y.Z`, push the tag. `.github/workflows/publish.yml` runs
+the tests, checks tag == `package.json` == first `## [` section of the CHANGELOG,
+publishes to npm through **OIDC trusted publishing** (no token anywhere), and creates
+the GitHub Release. If the version is already on npm (laptop fallback with the Keychain
+token), it skips the publish step and still creates the Release.
+
+`publish.yml` is the same file byte for byte in the three `@magic6/dsh-*` repositories;
+change it in all three or not at all. If the OIDC exchange answers `404 package not
+found`, the npm trusted-publisher record predates immutable subject claims — delete and
+re-add it on npmjs.com (that is how `dsh-compaction-policy-engine` went from 404 to 201
+on 2026-11-28). The full story of that diagnosis is in `dsh-llm-resilience/CONTRIBUTING.md`.
+
 ## Reporting a bug you found
 
 Open an issue on this repository rather than keeping it in a chat log — the

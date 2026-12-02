@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- `publish.yml` is now the shared release workflow, byte-identical across the three
+  `@magic6/dsh-*` repositories (`contents: write`, GitHub Release step gated on tests +
+  version gate + version present on npm). CONTRIBUTING gained a Releasing section.
+
 ## [0.2.6] - 2026-11-25
 
 ### Documentation
