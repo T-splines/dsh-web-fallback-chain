@@ -97,20 +97,41 @@ cd dsh-web-fallback-chain
 dsh plugin --profile web add "$PWD"
 ```
 
-The package is a bundle (`dsh.bundle.patch`), so its default entry is mounted by the
-bundle. Pin the chain providers in your profile patch
-(`$DSH_HOME/profiles/<profile>/cordis.patch.yml`):
+The package is a bundle (`dsh.bundle.patch`), and **the bundle mounts both its entry and
+this plugin's `web` pins**, so it works as installed — no profile edit needed:
 
 ```yaml
+# shipped in the package's own cordis.patch.yml (shown for reference, do not copy)
 - id: web
   config:
     searchProvider: search-chain
     fetchProvider: fetch-chain
 ```
 
+> **From 0.2.7 you no longer pin by hand.** Versions 0.2.0–0.2.6 mounted the plugin but
+> never claimed the seam, so the first `web_search` after install threw
+> `WEB_PROVIDER_AMBIGUOUS … configure one explicitly` (see
+> [the 0.2.7 changelog entry](CHANGELOG.md)). If you upgraded from an older version and
+> your profile already has a `- id: web` row, it **still wins over the bundle default** —
+> edit it to choose different providers, or leave it alone.
+
+To choose different providers (for example the fake-IP-aware `http` from
+`dsh-web-fetch-fakeip`), override that row in the **profile patch**
+(`$DSH_HOME/profiles/<profile>/cordis.patch.yml`). Profile patches are applied *after*
+bundle layers, so they win:
+
+```yaml
+- id: web
+  config:
+    searchProvider: search-chain      # or deepseek-official / anysearch …
+    fetchProvider: http               # the fake-IP-aware local fetcher (needs dsh-web-fetch-fakeip)
+```
+
+⚠️ That row's `config` is **whole-field replacement**: write both keys. Writing only
+`searchProvider` deletes `fetchProvider`, and fetch then fails with the same ambiguity error.
+
 Reload the profile (or restart the web app), then open **Plugins → Installed →
 @magic6/dsh-web-fallback-chain**. The settings card is rendered on the plugin's detail page.
-If your profile already pins another provider, replace those pins with the two ids above.
 
 The profile entry id stays `web-fallback`. If you are upgrading from the old package name
 `dsh-web-fallback`, remove the old package first; installing both would mount the same entry
@@ -154,8 +175,13 @@ reorder anything: the ranking is one list, and turning the switch off restores t
 sequence. The settings page shows billed legs greyed out rather than hiding them, so the
 displayed list always matches the stored one.
 
-Reading only `process.env` and skipping paid legs is the whole of it — there is no second
-configuration to keep in sync.
+**But it has a floor it will not cross:** if no free leg can serve at all (the common case
+is a deployment with only `DEEPSEEK_API_KEY` and no AnySearch / Tavily key), the billed leg
+is used instead and one line is written to the host log. The reasoning is blunt — cost is a
+preference, availability is not. A switch that filters out the only working leg leaves you
+with "plugin installed, search broken", which is worse than paying for one call. Versions
+0.2.0–0.2.6 had no such floor and shipped exactly that bug (see
+[the 0.2.7 changelog entry](CHANGELOG.md)).
 
 ## Settings page
 

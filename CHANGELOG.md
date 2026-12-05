@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [0.2.7] — 2026-12-05
 
+> **English summary** — This release fixes two defects that made the plugin broken *as
+> installed* under its default configuration. It registered four search providers against
+> `ctx.web` — a seam that selects exactly one provider per capability — and never pinned
+> `searchProvider`, so the first `web_search` threw `WEB_PROVIDER_AMBIGUOUS` on any
+> deployment whose model route is not a DeepSeek route. Separately, `freeOnly: true` (on by
+> default) dropped the only usable search leg on deployments that have just
+> `DEEPSEEK_API_KEY`, leaving `web_search` dead on a fresh install with a working key. The
+> bundle now pins both halves of the seam, and the cost filter now yields when nothing free
+> can serve. 0.2.0–0.2.6 are on npm and will not be overwritten; upgrading to 0.2.7 gets
+> both fixes, and an existing `- id: web` row in your profile keeps working and takes
+> precedence over the bundle default. Verified on macOS, Win11 and Linux CI, 166/166 each.
+
 **这是一个「装了就能用」的修复版本。** 0.2.0 到 0.2.6 期间，本插件在**默认配置下装完是坏的**：
 它注册了 provider，却从没接管 `ctx.web` 那个单槽，于是第一次 `web_search` 直接报错。
 我们在此明确承认这一点——此前把「用户需要自己去 profile 里钉 provider」写进了 README，
@@ -41,7 +53,7 @@ All notable changes to this project are documented here. The format follows
 
 ### 测试
 
-- 新增 4 个回归测试钉住上述两个 bug：bund 补丁必须同时钉两侧；只有计费档可用时必须放行
+- 新增 4 个回归测试钉住上述两个 bug：bundle 补丁必须同时钉两侧；只有计费档可用时必须放行
   且标记为 `relaxed`；有免费档可用时偏好仍然生效；不能凭空造出顺序。
 - 这些测试在修复前的源码上**确认会失败**（不是空转）。
 - 三个平台实际跑过：**macOS 166/166、Win11 166/166、Linux（CI）**。
