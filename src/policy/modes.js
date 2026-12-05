@@ -162,6 +162,62 @@ export function resolveOrder({ capability, mode, request, config, providers }) {
 }
 
 /**
+ * Apply the `freeOnly` preference to an order, with a floor it may not cross.
+ *
+ * ## Why the switch needs a floor
+ *
+ * `freeOnly` is a *cost preference*, and a preference must never be the reason
+ * nothing runs. Filtering by cost alone reads the wrong question: it asks "is
+ * this leg billed?" when what decides whether a search works is "is this leg
+ * usable?". A deployment that has only `DEEPSEEK_API_KEY` — one of the two
+ * setups the README promises works — has exactly one usable search leg and it
+ * is billed. The cost filter dropped it, the chain then reported
+ * `WEB_PROVIDER_UNAVAILABLE`, and `web_search` was dead on a fresh install with
+ * a perfectly good key. That is the worst shape of failure: the plugin looks
+ * like it installed and did nothing.
+ *
+ * So the filter runs, and then the floor: if not one surviving leg can actually
+ * serve, the billed legs that *can* serve are used instead. Free-and-working
+ * always wins; paid-and-working beats failing. Each relaxation is reported by
+ * the caller (the chain logs it once and the attempt record still says which
+ * leg ran), so the user is never charged silently by a switch they turned on to
+ * avoid charges.
+ *
+ * @param order - the configured/shipped order for this call.
+ * @param providers - merged provider metadata (`cost` is the only field read).
+ * @param freeOnly - whether the cost preference is on.
+ * @param usable - predicate answering whether a leg id can serve right now;
+ *   must not throw (a throw is read as "not usable").
+ * @returns `{ order, skippedForCost, relaxed }`.
+ */
+export function applyCostFloor(order, providers, freeOnly, usable) {
+  const ids = Array.isArray(order) ? order : []
+  if (!freeOnly || ids.length === 0) return { order: ids, skippedForCost: [], relaxed: false }
+  const free = []
+  const paid = []
+  for (const id of ids) {
+    // An unknown id counts as free: an unlisted leg is far more likely a local
+    // or user-added free source than a silent charge.
+    if (providers?.[id]?.cost === 'paid') paid.push(id)
+    else free.push(id)
+  }
+  const safe = (id) => {
+    try {
+      return usable(id) === true
+    } catch {
+      return false
+    }
+  }
+  if (free.some(safe)) return { order: free, skippedForCost: paid, relaxed: false }
+  // Nothing free can serve. Running a billed leg is the lesser failure: the
+  // alternative is handing the caller an error while a working key sits unused.
+  if (paid.some(safe)) return { order: paid, skippedForCost: [], relaxed: true }
+  // Neither side can serve — do not invent a difference; report the free order
+  // so the attempt list names the legs the user asked for.
+  return { order: free.length > 0 ? free : paid, skippedForCost: free.length > 0 ? paid : [], relaxed: false }
+}
+
+/**
  * Truncate text to a provider's per-mode budget.
  *
  * Truncation happens here rather than in the chain so every leg is capped by the

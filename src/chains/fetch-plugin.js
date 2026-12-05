@@ -40,7 +40,7 @@ import { CHAIN_FETCH_PROVIDER_ID, readField } from '../config.js'
 
 export { CHAIN_FETCH_PROVIDER_ID, readField }
 import { resolveLegs, runChain } from './fetch.js'
-import { mergeProviders, resolveOrder, DEFAULT_MODE, MODES } from '../policy/index.js'
+import { applyCostFloor, mergeProviders, resolveOrder, DEFAULT_MODE, MODES } from '../policy/index.js'
 
 /** Cordis plugin name used by loader diagnostics. */
 
@@ -131,18 +131,16 @@ export function applyFetchChain(ctx, config) {
       : (flat.length > 0 ? flat : (resolveOrder({ capability: 'fetch', request, config: prefs, providers }).order))
 
     const freeOnly = readField(config, 'freeOnly', true) === true
-    const order = freeOnly ? base.filter((id) => providers[id]?.cost !== 'paid') : base
-    return {
-      mode,
-      order,
-      skippedForCost: base.filter((id) => !order.includes(id)),
-    }
+    const usable = (id) => ctx.web.fetchProviders.get(id)?.available() === true
+    const { order, skippedForCost, relaxed } = applyCostFloor(base, providers, freeOnly, usable)
+    return { mode, order, skippedForCost, relaxed }
   }
 
   // One diagnostic per distinct reason, so a per-request call does not flood the log.
   const complained = new Set()
-  const complain = (what, error) => {
-    const message = `${what}: ${error instanceof Error ? error.message : String(error)}`
+  // The last order that had to relax `freeOnly`, so one relaxation is logged once.
+  let relaxedFor = ''
+  const complain = (what, error) => {    const message = `${what}: ${error instanceof Error ? error.message : String(error)}`
     if (complained.has(message)) return
     complained.add(message)
     try {
@@ -182,7 +180,14 @@ export function applyFetchChain(ctx, config) {
     fetch: (request, signal) => {
       // Resolved per fetch: another plugin may have (un)mounted a leg since mount,
       // and the settings page may have rewritten the order since the last call.
-      const { order } = ordersFor(request)
+      const { order, relaxed } = ordersFor(request)
+      // A cost preference must never be the reason a fetch fails: when no free
+      // leg can serve, the billed one is used — and that has to be visible, since
+      // the user turned the switch on to avoid exactly this charge.
+      if (relaxed && relaxedFor !== order.join(',')) {
+        relaxedFor = order.join(',')
+        complain('freeOnly found no usable free leg, so a billed leg is used instead', new Error(order.join(', ')))
+      }
       const { legs, missing } = resolveLegs(ctx.web.fetchProviders, order, CHAIN_FETCH_PROVIDER_ID)
       return runChain(legs, missing, {
         annotateFallback: readField(config, 'annotateFallback', true),

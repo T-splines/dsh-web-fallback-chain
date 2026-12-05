@@ -29,6 +29,7 @@ export {
   MODES,
   DEFAULT_MODE,
   DEFAULT_MODE_ORDERS,
+  applyCostFloor,
   classifyFetch,
   classifySearch,
   resolveOrder,

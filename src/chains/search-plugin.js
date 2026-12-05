@@ -10,7 +10,7 @@
 import { CHAIN_SEARCH_PROVIDER_ID, readField } from '../config.js'
 
 export { CHAIN_SEARCH_PROVIDER_ID, readField }
-import { mergeProviders, resolveOrder, DEFAULT_MODE, MODES } from '../policy/index.js'
+import { applyCostFloor, mergeProviders, resolveOrder, DEFAULT_MODE, MODES } from '../policy/index.js'
 import { capSources, finalize, resolveLegs, runSearchChain } from './search.js'
 
 export function applySearchChain(ctx, config) {
@@ -45,8 +45,9 @@ export function applySearchChain(ctx, config) {
       ? searchModes[mode]
       : (flat.length > 0 ? flat : resolveOrder({ capability: 'search', request, config: prefs, providers }).order)
     const freeOnly = readField(config, 'freeOnly', true) === true
-    const order = freeOnly ? base.filter((id) => providers[id]?.cost !== 'paid') : base
-    return { mode, order, skippedForCost: base.filter((id) => !order.includes(id)) }
+    const usable = (id) => ctx.web.searchProviders.get(id)?.available() === true
+    const { order, skippedForCost, relaxed } = applyCostFloor(base, providers, freeOnly, usable)
+    return { mode, order, skippedForCost, relaxed }
   }
 
   /** The per-source budget for the mode, read from the winning leg's metadata. */
@@ -57,6 +58,10 @@ export function applySearchChain(ctx, config) {
     const cap = caps?.[mode]
     return typeof cap === 'number' ? cap : null
   }
+
+  // One diagnostic per distinct reason: `relaxed` is evaluated per call, and a
+  // deployment with only a billed key would otherwise log on every search.
+  let relaxedFor = ''
 
   const provider = {
     id: CHAIN_SEARCH_PROVIDER_ID,
@@ -76,7 +81,20 @@ export function applySearchChain(ctx, config) {
       }
     },
     search: (request, signal) => {
-      const { mode, order } = ordersFor(request)
+      const { mode, order, relaxed, skippedForCost } = ordersFor(request)
+      // Say it once in the host log when the cost preference had to give way,
+      // because the user turned that preference on specifically to avoid charges.
+      if (relaxed && relaxedFor !== order.join(',')) {
+        relaxedFor = order.join(',')
+        try {
+          ctx.logger?.warn?.(
+            `web-search-chain: freeOnly found no usable free leg, so the billed ${order.join(', ')} is used instead`
+              + (skippedForCost.length > 0 ? ` (skipped: ${skippedForCost.join(', ')})` : ''),
+          )
+        } catch {
+          // A logger that throws must not turn a diagnostic into a second failure.
+        }
+      }
       const { legs, missing } = resolveLegs(ctx.web.searchProviders, order, CHAIN_SEARCH_PROVIDER_ID)
       return runSearchChain(legs, missing, {
         annotateFallback: readField(config, 'annotateFallback', true),

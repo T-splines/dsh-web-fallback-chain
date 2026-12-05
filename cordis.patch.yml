@@ -1,3 +1,56 @@
+# Bundle patch for @magic6/dsh-web-fallback-chain.
+#
+# This file does TWO halves, for the same reason the compaction-policy engine's
+# bundle does both halves: registering the capability and *taking the slot* are
+# separate steps, and shipping only the first produces a plugin that looks
+# installed and does nothing.
+#
+# ── Why the seam has to be pinned here (2026-12-05) ───────────────────────────
+#
+# `ctx.web` keeps a registry but selects exactly ONE provider per capability:
+# with several usable providers and no configured id it throws
+# `WEB_PROVIDER_AMBIGUOUS … configure one explicitly` — it refuses to guess, and
+# it is right to, because a search that silently changes backend is a result
+# whose provenance is unknowable.
+#
+# This plugin registers four: `deepseek-search-rich`, `anysearch`, `tavily`, and
+# the chains. So "install it and search" used to be broken for everyone whose
+# route is not a DeepSeek model route (the seam's only implicit preference
+# applies solely to `deepseek-official` / `deepseek-account` model requests; any
+# other route falls straight through to the ambiguity error). Measured on this
+# deployment: `web_search` failed with
+#
+#   multiple usable web providers are registered
+#   (deepseek-official, deepseek-search-rich, anysearch, tavily, search-chain);
+#   configure one explicitly
+#
+# on the first search after install. A user cannot be expected to know that the
+# plugin registers legs for a seam whose single-slot it never claimed.
+#
+# ── Why both keys, not just the search one ───────────────────────────────────
+#
+# A loader patch is **whole-field replacement**, not a deep merge: `applyChanges`
+# assigns `options.config = value` (see `applyPatch` in `dsh-app-boot`). Writing
+# `- id: web` with only `searchProvider` therefore *deletes* the stock
+# `fetchProvider: http`, and fetch then fails with the same ambiguity error from
+# the other side. Both keys are written so neither capability loses its slot.
+#
+# ── These are defaults, not a takeover ───────────────────────────────────────
+#
+# The profile layer is applied AFTER bundle layers, so a deployment that wants a
+# different provider (a fake-ip-aware `http`, a paid vendor, a different chain)
+# overrides this row with its own `- id: web` and wins. That is the whole point
+# of pinning here rather than documentating the step: the default is correct for
+# a fresh install, and still overridable by the operator.
+#
+# `fetch-chain` names `http` as its last leg, which this plugin does not
+# register (another plugin owns that id); the chain treats an absent leg as
+# `unregistered` and reports it in the provenance marker rather than failing.
+- id: web
+  config:
+    searchProvider: search-chain
+    fetchProvider: fetch-chain
+
 - insert:
     - id: web-fallback
       name: '@magic6/dsh-web-fallback-chain'

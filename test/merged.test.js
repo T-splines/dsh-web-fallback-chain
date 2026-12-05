@@ -203,3 +203,84 @@ test('both order keys are volatile and carry a default', () => {
     assert.ok(Array.isArray(field?.meta?.default), `${name} has an array default`)
   }
 })
+
+// ─── shipping the whole job: registering is not the same as taking the slot ──
+
+/**
+ * Read the bundle patch this package ships, without a YAML dependency.
+ *
+ * A full parser would be a new devDependency for one assertion; and adding one
+ * is exactly what broke the Windows job: `yaml` happened to be resolvable on the
+ * machine this test was written on (a hoisted transitive copy) and was not
+ * declared, so a clean Windows install failed with ERR_MODULE_NOT_FOUND.
+ *
+ * The assertion below is about the *written shape* of two lines, so the text is
+ * what matters. Comments are dropped so a pinned value that only appears inside
+ * an explanatory comment cannot satisfy the test.
+ *
+ * @returns the patch text with comment lines removed.
+ */
+async function readBundlePatchText() {
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const { dirname, join } = await import('node:path')
+  const here = dirname(fileURLToPath(import.meta.url))
+  return readFileSync(join(here, '..', 'cordis.patch.yml'), 'utf8')
+    .split(/\r?\n/)
+    .filter((line) => !line.trimStart().startsWith('#'))
+    .join('\n')
+}
+
+test('the bundle patch pins BOTH web capabilities, not just search', async () => {
+  // Measured failure this test exists for (2026-12-05): installing the plugin
+  // registered four search legs against a single-slot seam and left the seam
+  // unconfigured, so the first `web_search` threw
+  // `WEB_PROVIDER_AMBIGUOUS … configure one explicitly`. Pinning only
+  // `searchProvider` is the *other* half of the same bug: a loader patch replaces
+  // the whole `config` object, so writing one key deletes the stock
+  // `fetchProvider: http` and fetch then fails with the same error.
+  const text = await readBundlePatchText()
+  const start = text.indexOf('- id: web\n')
+  assert.ok(start >= 0, 'the bundle patch must configure the `web` entry')
+  const end = text.indexOf('\n- ', start)
+  const block = text.slice(start, end === -1 ? undefined : end)
+  assert.match(block, /searchProvider:\s*search-chain/, 'search half')
+  assert.match(block, /fetchProvider:\s*fetch-chain/, 'fetch half (writing only one deletes the other)')
+  assert.match(text, /insert:/, 'and it must still mount the plugin itself')
+  assert.match(text, /name:\s*'@magic6\/dsh-web-fallback-chain'/, 'the insert names this package')
+})
+
+test('a billed-only deployment still searches (freeOnly yields to availability)', async () => {
+  // The README promises that `DEEPSEEK_API_KEY` alone is enough. Before the cost
+  // floor, `freeOnly: true` dropped the single usable search leg because it was
+  // paid, and the chain reported WEB_PROVIDER_UNAVAILABLE on a fresh install with
+  // a perfectly good key — installed, apparently doing nothing.
+  const { applyCostFloor } = await import('../src/policy/index.js')
+  const providers = mergeProviders({})
+  const shipped = DEFAULT_MODE_ORDERS.search.brief
+  const onlyDeepSeek = (id) => id === 'deepseek-search-rich'
+  const { order, relaxed } = applyCostFloor(shipped, providers, true, onlyDeepSeek)
+  assert.deepEqual(order, ['deepseek-search-rich'], 'the billed leg is used rather than failing')
+  assert.equal(relaxed, true, 'and the relaxation is reported, not silent')
+})
+
+test('freeOnly still wins when a free leg can serve', async () => {
+  const { applyCostFloor } = await import('../src/policy/index.js')
+  const providers = mergeProviders({})
+  const shipped = DEFAULT_MODE_ORDERS.search.brief
+  const all = () => true
+  const { order, relaxed, skippedForCost } = applyCostFloor(shipped, providers, true, all)
+  assert.deepEqual(order, ['anysearch', 'tavily'], 'the preference is honoured when it can be')
+  assert.equal(relaxed, false)
+  assert.deepEqual(skippedForCost, ['deepseek-search-rich'])
+})
+
+test('the cost floor never invents an order out of nothing', async () => {
+  const { applyCostFloor } = await import('../src/policy/index.js')
+  const providers = mergeProviders({})
+  const nothing = () => false
+  const { order, relaxed } = applyCostFloor(['anysearch'], providers, true, nothing)
+  assert.deepEqual(order, ['anysearch'], 'the free order is reported so the attempt list names it')
+  assert.equal(relaxed, false)
+  assert.deepEqual(applyCostFloor([], providers, true, nothing).order, [])
+})

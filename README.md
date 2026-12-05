@@ -87,19 +87,38 @@ cd dsh-web-fallback-chain
 dsh plugin --profile web add "$PWD"
 ```
 
-包本身是一个 bundle（`dsh.bundle.patch`），默认 entry 由 bundle 挂载。把链 provider 钉到
-profile 补丁里（`$DSH_HOME/profiles/<profile>/cordis.patch.yml`）：
+包本身是一个 bundle（`dsh.bundle.patch`），**默认 entry 与本插件的 web 钉都由 bundle 挂载**，
+装完即可用，无需再改 profile：
 
 ```yaml
+# 包里自带的 cordis.patch.yml（不需要你复制，这里只是给你看它做了什么）
 - id: web
   config:
     searchProvider: search-chain
     fetchProvider: fetch-chain
 ```
 
+> **0.2.7 起不再需要手工钉。** 0.2.6 及更早的版本只挂载插件、不接管 seam，装完第一次
+> `web_search` 会报 `WEB_PROVIDER_AMBIGUOUS … configure one explicitly`（见
+> [0.2.7 变更说明](#027---2026-12-05)）。如果你是从旧版升级并且 profile 里已经写了
+> `- id: web`，那行**仍然有效且优先于包内默认值** —— 想换 provider 就改它，不想动就别管。
+
+想换成别的 provider（例如换成 `dsh-web-fetch-fakeip` 提供的假 IP 感知 `http`），在
+**profile 补丁**里覆盖这一行（`$DSH_HOME/profiles/<profile>/cordis.patch.yml`，它在 bundle
+层**之后**应用，因此覆盖包内默认值）：
+
+```yaml
+- id: web
+  config:
+    searchProvider: search-chain      # 或 deepseek-official / anysearch …
+    fetchProvider: http               # 假 IP 感知的本地抓取档（需另装 dsh-web-fetch-fakeip）
+```
+
+⚠️ 这个条目的 `config` 是**整体替换**：两个键必须一起写。只写 `searchProvider` 会把
+`fetchProvider` 一起抹掉，抓取侧随即报同一个歧义错误。
+
 重新加载 profile（或重启 web app），打开 **插件 → 已安装插件 → 网页回退链
-（@magic6/dsh-web-fallback-chain）**，设置卡片就在插件详情页上。如果 profile 里已经钉了别的
-provider，把那些钉换掉即可。
+（@magic6/dsh-web-fallback-chain）**，设置卡片就在插件详情页上。
 
 profile entry id 仍是 `web-fallback`。如果从旧包名 `dsh-web-fallback` 升级，请先卸载旧包；
 两个都装会把同一个 entry 挂载两次。entry id 没变，原有设置继续有效。
@@ -133,6 +152,12 @@ web-fetch 插件注册时才存在）。
 
 `freeOnly`（默认**开启**）在**调用时**跳过所有标记为 `paid` 的档位。它**不重排**：排序只有
 一份，关闭开关后恢复同一序列。设置页把付费档灰显而不是隐藏，所以显示顺序始终等于存储顺序。
+
+**但它有一条不会越过的下限：** 如果过滤后**没有任何免费档可用**（典型情况是只配了
+`DEEPSEEK_API_KEY`、没有 AnySearch / Tavily key），付费档会被放行，同时在宿主日志里记一行
+说明。理由很直接——费用是偏好，可用性不是：一个开关把唯一能用的档滤掉，结果是「装好插件却
+搜不了」，那比偶尔花一次钱更糟。0.2.6 及更早的版本没有这条下限，就是踩在这个坑上（见
+[0.2.7 变更说明](#027---2026-12-05)）。
 
 ## 设置页
 

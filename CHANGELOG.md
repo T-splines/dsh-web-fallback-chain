@@ -4,6 +4,60 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.7] — 2026-12-05
+
+**这是一个「装了就能用」的修复版本。** 0.2.0 到 0.2.6 期间，本插件在**默认配置下装完是坏的**：
+它注册了 provider，却从没接管 `ctx.web` 那个单槽，于是第一次 `web_search` 直接报错。
+我们在此明确承认这一点——此前把「用户需要自己去 profile 里钉 provider」写进了 README，
+把它当成了部署步骤；那不是部署步骤，那是插件没做完自己该做的事。
+
+### 修复
+
+- **【严重】装完 `web_search` 直接不可用（`WEB_PROVIDER_AMBIGUOUS`）。**
+  `ctx.web` 是注册表，但每个能力只选**一个** provider；有多个可用且没有显式钉住时它拒绝猜。
+  本插件一次注册四个搜索档（`deepseek-search-rich` / `anysearch` / `tavily` / `search-chain`），
+  却没有在 bundle 层钉 `searchProvider`。seam 唯一的内建偏好（`deepseek-official`）只对
+  `deepseek-official` / `deepseek-account` 模型路由生效，**任何走其它路由的部署**
+  （例如用 `llm-fallback` 或第三方 provider 的）都会直接撞上歧义错误。实测报错：
+
+  ```
+  multiple usable web providers are registered
+  (deepseek-official, deepseek-search-rich, anysearch, tavily, search-chain);
+  configure one explicitly
+  ```
+
+  现在 bundle 自带的 `cordis.patch.yml` 同时钉住搜索与抓取两侧，装完即用。
+
+- **【严重】只配 `DEEPSEEK_API_KEY` 的部署装完也搜不了。**
+  `freeOnly: true`（默认开）按「是否计费」过滤，只配 DeepSeek key 的部署里唯一可用的搜索档
+  恰好是计费档 → 被滤掉 → 链报 `WEB_PROVIDER_UNAVAILABLE`。而 README 明确承诺
+  「`DEEPSEEK_API_KEY`、`ANYSEARCH_API_KEY`、`TAVILY_API_KEY` 中至少一个」即可工作。
+  现在成本过滤有了下限：**没有任何免费档可用时，放行可用的付费档**，并在宿主日志记一行
+  说明。费用是偏好，可用性不是。
+
+- **抓取侧同一处漏做**。只钉 `searchProvider` 而不管 `fetchProvider` 是不行的：loader 补丁
+  是**整体替换** `config`，只写一个键会把 base 的 `fetchProvider: http` 一起抹掉，抓取侧
+  随即报同一个歧义错误。两侧必须一起写，bundle 现在一起写。
+
+### 测试
+
+- 新增 4 个回归测试钉住上述两个 bug：bund 补丁必须同时钉两侧；只有计费档可用时必须放行
+  且标记为 `relaxed`；有免费档可用时偏好仍然生效；不能凭空造出顺序。
+- 这些测试在修复前的源码上**确认会失败**（不是空转）。
+- 三个平台实际跑过：**macOS 166/166、Win11 166/166、Linux（CI）**。
+
+### 已知的历史包袱
+
+- 0.2.0–0.2.6 已发布在 npm，不会覆盖。升级到 0.2.7 即可自动获得修复；升级后 profile 里
+  原有的 `- id: web` 仍然有效且优先于 bundle 默认值，**不需要删**。
+- 如果你从旧版升级且当时照 README 钉过 provider，那么你其实一直在「手工绕过一个插件的
+  缺陷」。这个版本之后你可以把那行删掉了。
+
+### 文档
+
+- README（中英双份）的安装章节改为「装完即用」，把手工钉 provider 从**必需步骤**降级为
+  **可选覆盖**，并说明整体替换语义与两侧必须同写的理由。
+
 ## [Unreleased]
 
 ### Changed
