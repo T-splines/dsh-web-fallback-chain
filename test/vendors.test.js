@@ -317,3 +317,59 @@ test('the chain result is lossless JSON in the tool output shape', async () => {
     },
   )
 })
+
+// ─── P0-1 & P0-3 regressions ────────────────────────────────────────────────
+
+test('credential-store-only API key makes available() return true after warm-up', async () => {
+  const credentials = {
+    resolve: async () => ({ value: 'store-secret-key' }),
+  }
+  const provider = anysearchProvider({ env: {}, credentials, timeoutMs: 5000 })
+  // Wait a microtask/tick for the initial background warm-up probe to settle.
+  await new Promise((r) => setTimeout(r, 15))
+  assert.equal(provider.available(), true, 'available() reflects keys saved in credential store')
+})
+
+test('external caller abort mid-request is coded unavailable, not WEB_FETCH_TIMEOUT', async () => {
+  const provider = anysearchProvider({ env: { ANYSEARCH_API_KEY: 'k' }, timeoutMs: 5000 })
+  const caller = new AbortController()
+  await withFetch(
+    (_url, init) => new Promise((_resolve, reject) => {
+      init.signal.addEventListener('abort', () => {
+        const err = new Error('The operation was aborted')
+        err.name = 'AbortError'
+        reject(err)
+      })
+      setTimeout(() => caller.abort(new Error('user stopped')), 10)
+    }),
+    async () => {
+      await assert.rejects(
+        () => provider.search({ query: 'q' }, caller.signal),
+        (e) => e.code === 'WEB_PROVIDER_UNAVAILABLE' && /cancelled/i.test(e.message),
+      )
+    },
+  )
+})
+
+test('stalled response.text() obeys timeoutMs and codes WEB_FETCH_TIMEOUT', async () => {
+  const provider = anysearchProvider({ env: { ANYSEARCH_API_KEY: 'k' }, timeoutMs: 40 })
+  await withFetch(
+    (_url, init) => ({
+      ok: true,
+      status: 200,
+      text: () => new Promise((_resolve, reject) => {
+        init.signal.addEventListener('abort', () => {
+          const err = new Error('aborted')
+          err.name = 'AbortError'
+          reject(err)
+        })
+      }),
+    }),
+    async () => {
+      await assert.rejects(
+        () => provider.search({ query: 'q' }),
+        (e) => e.code === 'WEB_FETCH_TIMEOUT',
+      )
+    },
+  )
+})

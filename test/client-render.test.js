@@ -99,8 +99,13 @@ function makePrimitives(calls, record = () => {}) {
       return { writable: true, saving: false, dirty: false }
     }
 
-    bind() {
-      return { subscribe: () => () => {}, getSnapshot: () => this.shell() }
+    bind(project) {
+      let current = typeof project === 'function' ? project() : this.shell()
+      return {
+        subscribe: () => () => {},
+        getSnapshot: () => (typeof project === 'function' ? project() : current),
+        set: (next) => { current = next },
+      }
     }
 
     actions() {
@@ -895,4 +900,29 @@ test('a billing value other than free/paid removes the override', () => {
   const written = JSON.parse(seen.edits.filter((e) => e.key === 'providers').at(-1).text)
   assert.equal(written.http.cost, undefined, 'the bogus value is not stored')
   assert.equal(written.http.note, 'keep me', 'the rest of the entry stays')
+})
+
+test('minBodyChars accepts 0, and CredentialController exposes credentialDrafts, dirty, discard, and dispose (P0-4)', () => {
+  const { exports, seen, ctx } = loadClient()
+  exports.apply(ctx)
+  const face = seen.controllers[0].config.inject()
+
+  // minBodyChars field spec must accept "0" as { kind: 'set', value: 0 }.
+  const minBodySpec = seen.formFields.find((s) => s.field === 'minBodyChars')
+  const parsedZero = minBodySpec.parse('0')
+  assert.equal(parsedZero?.kind, 'set', 'minBodyChars allows 0 (kind)')
+  assert.equal(parsedZero?.value, 0, 'minBodyChars allows 0 (value)')
+  assert.equal(minBodySpec.parse('-1'), undefined, 'minBodyChars rejects negative integers')
+
+  // Staging a credential updates credentialDrafts and marks the card dirty.
+  face.editCredential('ANYSEARCH_API_KEY', 'sk-test-123')
+  const afterEdit = face.hooks.fallbackCard.getSnapshot()
+  assert.equal(afterEdit.credentialDrafts.ANYSEARCH_API_KEY, 'sk-test-123')
+  assert.equal(afterEdit.dirty, true, 'pasting an API key marks the form dirty so Save is enabled')
+
+  // Discarding clears staged credential drafts.
+  face.discard()
+  const afterDiscard = face.hooks.fallbackCard.getSnapshot()
+  assert.equal(afterDiscard.credentialDrafts.ANYSEARCH_API_KEY, undefined)
+  assert.equal(afterDiscard.dirty, false)
 })

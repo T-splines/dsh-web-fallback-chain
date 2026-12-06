@@ -438,12 +438,12 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Why a positive-integer draft is unacceptable, or `false` when it is fine. */
-    function numberError(text) {
+    /** Why an integer draft is unacceptable, or `false` when it is fine. */
+    function numberError(text, { allowZero = false } = {}) {
       const raw = String(text ?? '').trim();
       if (raw === '') return false;
       const n = Number(raw);
-      return !Number.isInteger(n) || n <= 0;
+      return !Number.isInteger(n) || (allowZero ? n < 0 : n <= 0);
     }
 
     /** A text field that stages an array of provider ids. */
@@ -460,8 +460,8 @@ window.__ModuleLoader__.load({
       };
     }
 
-    /** A text field that stages a positive integer. */
-    function numberField(key) {
+    /** A text field that stages an integer (optionally allowing 0). */
+    function numberField(key, options = {}) {
       return {
         ...primitives.settingsTextField(key),
         // ...and a number is not a string either.
@@ -469,7 +469,7 @@ window.__ModuleLoader__.load({
         parse: (text) => {
           const raw = String(text ?? '').trim();
           if (raw === '') return { kind: 'unset' };
-          return numberError(raw) ? undefined : { kind: 'set', value: Number(raw) };
+          return numberError(raw, options) ? undefined : { kind: 'set', value: Number(raw) };
         },
       };
     }
@@ -1437,6 +1437,13 @@ window.__ModuleLoader__.load({
         await this.refresh();
       }
 
+      /** Clear staged values and notify the card. */
+      clearDrafts() {
+        if (!this.dirty) return;
+        this.drafts = {};
+        this.onChange(this.state);
+      }
+
       /** Whether anything is staged. */
       get dirty() {
         return Object.values(this.drafts).some((value) => value.length > 0);
@@ -1466,7 +1473,7 @@ window.__ModuleLoader__.load({
           // `modeOrders` object — so a spec under those names would stage edits the
           // host silently drops. `edit()` composes them into `modeOrders` directly.
           jsonField('providers'),
-          numberField('minBodyChars'),
+          numberField('minBodyChars', { allowZero: true }),
           numberField('timeoutMs'),
           // ─── fields the page used to leave to the patch file ───────────────
           //
@@ -1541,8 +1548,10 @@ window.__ModuleLoader__.load({
        * instead would bypass the staged/edit-tracking behaviour the form needs.
        */
       projection() {
+        const shell = this.form.shell();
         return {
-          ...this.form.shell(),
+          ...shell,
+          dirty: Boolean(shell.dirty || this.bridge?.dirty),
           freeOnly: this.form.field('freeOnly'),
           annotateFallback: this.form.field('annotateFallback'),
           defaultMode: this.form.field('defaultMode'),
@@ -1557,6 +1566,7 @@ window.__ModuleLoader__.load({
           anysearchParams: this.form.field('anysearchParams'),
           enable: this.form.field('enable'),
           credentials: this.credentialState,
+          credentialDrafts: { ...(this.bridge?.drafts ?? {}) },
           minBodyChars: this.form.field('minBodyChars'),
           timeoutMs: this.form.field('timeoutMs'),
         };
@@ -1607,6 +1617,10 @@ window.__ModuleLoader__.load({
             await this.bridge?.commit();
             await this.form.actions().save();
           },
+          discard: () => {
+            this.bridge?.clearDrafts();
+            this.form.actions().discard?.();
+          },
           // The per-mode fields are drafts of ONE stored value, so the generic
           // `edit(key, text)` cannot write them: it would look up a config field
           // named `modeFetchBrief`, which does not exist. Each edit restages that
@@ -1642,8 +1656,9 @@ window.__ModuleLoader__.load({
         };
       }
 
-      /** Release accepted-value subscriptions. */
+      /** Release accepted-value subscriptions and staged credentials. */
       dispose() {
+        this.bridge?.dispose();
         this.form.dispose();
       }
     }

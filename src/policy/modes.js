@@ -97,11 +97,24 @@ const BRIEF_QUERY = /(是什么|多少|谁|何时|哪一?年|天气|股价|版�
  * @param request - the seam's fetch request (`{ url }`).
  * @returns one of {@link MODES}.
  */
-export function classifyFetch(request) {
+/** Detect an explicit fetch mode from URL shape, or `undefined` when unclassified. */
+function detectFetchMode(request) {
   const url = String(request?.url ?? '')
   if (DEEP_URL.test(url)) return 'deep'
   if (LIST_URL.test(url)) return 'list'
-  return 'brief'
+  return undefined
+}
+
+/** Detect an explicit search mode from query shape, or `undefined` when unclassified. */
+function detectSearchMode(request) {
+  const query = String(request?.query ?? '')
+  if (LIST_QUERY.test(query) && !BRIEF_QUERY.test(query)) return 'list'
+  if (BRIEF_QUERY.test(query)) return 'brief'
+  return undefined
+}
+
+export function classifyFetch(request) {
+  return detectFetchMode(request) ?? DEFAULT_MODE
 }
 
 /**
@@ -111,9 +124,7 @@ export function classifyFetch(request) {
  * @returns one of {@link MODES} (never `page`: a query is not a URL).
  */
 export function classifySearch(request) {
-  const query = String(request?.query ?? '')
-  if (LIST_QUERY.test(query) && !BRIEF_QUERY.test(query)) return 'list'
-  return 'brief'
+  return detectSearchMode(request) ?? DEFAULT_MODE
 }
 
 /** Read one config field, accepting both a resolved value and a volatile getter. */
@@ -141,9 +152,9 @@ export function resolveOrder({ capability, mode, request, config, providers }) {
 
   const explicit = typeof mode === 'string' && MODES.includes(mode) ? mode : undefined
   const classified = explicit === undefined
-    ? (capability === 'fetch' ? classifyFetch(request) : classifySearch(request))
+    ? (capability === 'fetch' ? detectFetchMode(request) : detectSearchMode(request))
     : explicit
-  const chosen = explicit ?? (classified || defaultMode)
+  const chosen = explicit ?? classified ?? (MODES.includes(defaultMode) ? defaultMode : DEFAULT_MODE)
 
   const configured = overrides?.[capability]?.[chosen]
   const order = Array.isArray(configured) && configured.length > 0

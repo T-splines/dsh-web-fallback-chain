@@ -103,11 +103,16 @@ export function providerError(message, code) {
  */
 export async function callJson({ url, method = 'GET', headers = {}, body, timeoutMs = 30000, signal, provider }) {
   const controller = new AbortController()
+  let didTimeout = false
   const onAbort = () => controller.abort(signal?.reason)
   if (signal?.aborted) throw providerError(`${provider}: cancelled before the request`, 'WEB_PROVIDER_UNAVAILABLE')
   signal?.addEventListener?.('abort', onAbort, { once: true })
-  const timer = setTimeout(() => controller.abort(new Error('timeout')), timeoutMs)
+  const timer = setTimeout(() => {
+    didTimeout = true
+    controller.abort(new Error('timeout'))
+  }, timeoutMs)
   let response
+  let text
   try {
     response = await fetch(url, {
       method,
@@ -115,18 +120,20 @@ export async function callJson({ url, method = 'GET', headers = {}, body, timeou
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: controller.signal,
     })
+    text = await response.text()
   } catch (error) {
-    const timedOut = error?.name === 'AbortError'
-    throw providerError(
-      `${provider}: ${timedOut ? `no answer within ${timeoutMs}ms` : String(error?.message ?? error)}`,
-      timedOut ? 'WEB_FETCH_TIMEOUT' : 'WEB_PROVIDER_UNAVAILABLE',
-    )
+    if (didTimeout) {
+      throw providerError(`${provider}: no answer within ${timeoutMs}ms`, 'WEB_FETCH_TIMEOUT')
+    }
+    if (signal?.aborted) {
+      throw providerError(`${provider}: cancelled`, 'WEB_PROVIDER_UNAVAILABLE')
+    }
+    throw providerError(`${provider}: ${String(error?.message ?? error)}`, 'WEB_PROVIDER_UNAVAILABLE')
   } finally {
     clearTimeout(timer)
     signal?.removeEventListener?.('abort', onAbort)
   }
 
-  const text = await response.text()
   if (!response.ok) {
     throw providerError(
       `${provider}: HTTP ${response.status} ${text.slice(0, 200)}`,
@@ -155,23 +162,11 @@ export function keyFrom(env, name) {
  * Read a credential the way the product does: the credential service first, then
  * the ambient environment.
  *
- * ## Why this exists
- *
- * A key typed into a settings page is written to the credential store, and the
- * store is consulted **before** `process.env` — that precedence is the documented
- * behaviour of `CredentialRef` ("the provider-managed store first, then ambient
- * fallbacks such as the process environment and `.env` files"). Reading only
- * `process.env` therefore made a key entered in the UI invisible to the providers:
- * the page would say "set" while every call said "401".
- *
- * The seam contract forces two shapes:
- *
- * - `available()` is synchronous, so it answers from the ambient snapshot. A key
- *   that exists only in the credential store can still report unavailable until the
- *   first call — acceptable, and the alternative (making `available` async) does not
- *   typecheck against the seam.
- * - `search()` / `fetch()` are asynchronous, so they resolve through the service and
- *   see a UI-entered key immediately.
+ * Because the seam's `available()` is synchronous while `credentials.resolve()`
+ * is asynchronous, we warm a cached store presence value on construction and
+ * lazily refresh it in the background (and on every `resolve()` call) so a key
+ * saved via the DSH settings UI is visible to synchronous `available()` checks
+ * instead of being skipped forever by the fallback chains.
  *
  * @param options - `{ credentials, env, name }`; `credentials` may be undefined on a
  *   deployment without the service, in which case this degrades to the env read.
@@ -179,9 +174,61 @@ export function keyFrom(env, name) {
  */
 export function credentialSource({ credentials, env, name }) {
   const ambient = () => keyFrom(env, name)
+  let cachedStoreValue
+  let lastProbeAt = 0
+  let probing = false
+  const REFRESH_INTERVAL_MS = 5000
+
+  async function resolveFromStore() {
+    if (credentials === undefined || typeof credentials.resolve !== 'function') return undefined
+    try {
+      let ref = name
+      try {
+        const mod = await import('@deepseek-ai/dsh-credentials')
+        if (typeof mod?.credentialRef === 'function') ref = mod.credentialRef(name)
+      } catch {
+        // Plain node test environment without `@deepseek-ai/dsh-credentials` installed.
+      }
+      const resolved = await credentials.resolve(ref)
+      const value = typeof resolved?.value === 'string' && resolved.value.length > 0
+        ? resolved.value
+        : (typeof resolved === 'string' && resolved.length > 0 ? resolved : undefined)
+      cachedStoreValue = value
+      lastProbeAt = Date.now()
+      return value
+    } catch {
+      cachedStoreValue = undefined
+      lastProbeAt = Date.now()
+      return undefined
+    }
+  }
+
+  function triggerRefresh() {
+    if (probing || credentials === undefined || typeof credentials.resolve !== 'function') return
+    probing = true
+    resolveFromStore().finally(() => { probing = false })
+  }
+
+  // Warm the cache immediately so `available()` reflects UI-saved keys right after boot.
+  triggerRefresh()
+
   return {
-    /** Ambient value only — for the synchronous availability probe. */
-    peek: ambient,
+    /** Synchronous availability probe: checks ambient env first, then cached store key. */
+    peek() {
+      const envVal = ambient()
+      if (envVal !== undefined) return envVal
+      if (credentials !== undefined) {
+        if (typeof credentials.peek === 'function') {
+          try {
+            const direct = credentials.peek(name)
+            if (typeof direct === 'string' && direct.length > 0) return direct
+          } catch { /* ignore */ }
+        }
+        if (Date.now() - lastProbeAt > REFRESH_INTERVAL_MS) triggerRefresh()
+        if (cachedStoreValue !== undefined) return cachedStoreValue
+      }
+      return undefined
+    },
     /**
      * The value to authenticate with: the store first, ambient second.
      *
@@ -189,17 +236,8 @@ export function credentialSource({ credentials, env, name }) {
      * is that one leg being misconfigured produces the next leg, not an exception.
      */
     async resolve() {
-      if (credentials !== undefined && typeof credentials.resolve === 'function') {
-        try {
-          // `credentialRef` is re-exported by the service module; the import is lazy so
-          // this file stays loadable in a plain node test without the product's graph.
-          const { credentialRef } = await import('@deepseek-ai/dsh-credentials')
-          const resolved = await credentials.resolve(credentialRef(name))
-          if (typeof resolved?.value === 'string' && resolved.value.length > 0) return resolved.value
-        } catch {
-          // Fall through to the ambient value.
-        }
-      }
+      const fromStore = await resolveFromStore()
+      if (fromStore !== undefined) return fromStore
       return ambient()
     },
   }

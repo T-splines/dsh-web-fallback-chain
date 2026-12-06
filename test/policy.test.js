@@ -174,3 +174,30 @@ test('shipped maxChars gives brief a smaller budget than deep', () => {
   const meta = DEFAULTS['deepseek-search-rich']
   assert.ok(meta.maxChars.brief < meta.maxChars.deep, 'brief must be cheaper than deep')
 })
+
+test('defaultMode takes effect for unclassified fetch URLs and search queries (P0-2)', () => {
+  const fetchOut = resolveOrder({
+    capability: 'fetch',
+    request: { url: 'https://example.com/pricing' },
+    config: { defaultMode: 'deep', freeOnly: false },
+    providers: DEFAULTS,
+  })
+  assert.equal(fetchOut.mode, 'deep', 'unclassified fetch URL uses configured defaultMode')
+
+  const searchOut = resolveOrder({
+    capability: 'search',
+    request: { query: 'cordis plugin architecture' },
+    config: { defaultMode: 'deep', freeOnly: false },
+    providers: DEFAULTS,
+  })
+  assert.equal(searchOut.mode, 'deep', 'unclassified search query uses configured defaultMode')
+
+  // Explicitly classified URLs still override defaultMode.
+  const explicitList = resolveOrder({
+    capability: 'fetch',
+    request: { url: 'https://example.com/' },
+    config: { defaultMode: 'deep', freeOnly: false },
+    providers: DEFAULTS,
+  })
+  assert.equal(explicitList.mode, 'list')
+})
