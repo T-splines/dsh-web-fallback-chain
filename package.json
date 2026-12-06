@@ -1,6 +1,6 @@
 {
   "name": "@magic6/dsh-web-fallback-chain",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "为 DeepSeek Harness 提供按质量排序、成本感知的网页搜索与抓取回退链——实测排序、free-only 开关、一个设置页。Ranked, cost-aware web search and fetch fallback chains for DSH.",
   "type": "module",
   "main": "src/index.js",
@@ -27,6 +27,7 @@
   ],
   "scripts": {
     "test": "node --test test/*.test.js",
+    "test:ui": "node scripts/ui-test.mjs",
     "prepublishOnly": "npm test"
   },
   "keywords": [

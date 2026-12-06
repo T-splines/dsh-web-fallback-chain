@@ -4,6 +4,32 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.8] - 2026-12-06
+
+> **English summary** — Fixes four P0 runtime and settings-UI bugs: UI-saved API keys in `ctx.credentials` now warm and refresh the sync availability cache (`credentialSource`), `defaultMode` actually applies to unclassified URLs and search queries instead of being shadowed by a hard-coded `'brief'` default, `callJson()` keeps `response.text()` inside the timeout guard and distinguishes external aborts from timeouts, and the settings card accepts `minBodyChars = 0` while properly tracking, discarding, and disposing staged credential drafts. Also polishes the Web UI settings card styling (framed toggle cards, bordered fallback ladders, visible reorder arrows, two-column mount grid) with automated dark/light Playwright visual verification, and adopts the shared OIDC `publish.yml` workflow.
+
+### 修复
+
+- **【严重】UI 保存的 API 密钥未同步进可用性缓存（`credentialSource`）。**
+  此前在插件设置页中写入的密钥存入 `ctx.credentials` 后，同步 `available()` 仅检查环境变量与首次缓存，导致不重启宿主时该档仍被判为不可用。现构造时自动预热 `cachedStoreValue`，并在 `peek()` 中按 5 秒间隔惰性刷新、`resolve()` 时回写缓存。
+- **【严重】`defaultMode` 配置被硬编码 `'brief'` 遮蔽。**
+  此前 `classifyFetch`/`classifySearch` 对未命中规则的 URL 或查询直接返回 `'brief'`，使 `resolveOrder()` 永远走不到用户配置的 `defaultMode`。现拆分内部 `detectFetchMode`/`detectSearchMode`（未命中时返回 `undefined`），对外导出函数保持向后兼容，同时让 `defaultMode` 真正生效。
+- **【严重】`callJson()` 读取响应体脱离超时保护，且外部取消误报超时。**
+  将 `await response.text()` 移入 `try/finally` 超时清理块内，并独立记录 `didTimeout`，使外部 `AbortSignal` 取消准确归类为 `WEB_PROVIDER_UNAVAILABLE`（`cancelled`）而非 `WEB_FETCH_TIMEOUT`。
+- **【严重】设置页 `minBodyChars` 拒绝 `0` 且密钥草稿脏态/丢弃/销毁未联动。**
+  为 `minBodyChars` 支持 `{ allowZero: true }`；`CardController.projection()` 现暴露 `credentialDrafts` 并合并 `bridge.dirty`，`discard()` 与 `dispose()` 同步清理与释放密钥桥接状态。
+
+### 界面与体验
+
+- **设置页视觉与排版升级（暗色 / 浅色双主题）**：为开关项增加卡片边框与悬浮层级、为抓取/搜索回退梯队增加容器外框与清晰分隔、将上下排序箭头调整为柔和可见（悬浮高亮）、挂载区改为两列网格布局并统一 `box-sizing`，经真实宿主 Playwright 暗/浅双主题截图验证零缺失 token、零水平溢出、零控制台报错。
+- `package.json` 的 `description` 改为**中文优先**（`中文主句。English sentence.`）。
+
+### 测试与工程
+
+- 新增 5 个针对上述 4 项 P0 缺陷的回归单元测试，全部 **171/171** 通过。
+- 新增 `npm run test:ui`（`scripts/ui-test.mjs` + `scripts/ui-shot.mjs`），支持真实宿主暗/浅双主题自动化视觉回归检查。
+- 采用与其他 `@magic6/dsh-*` 仓库一致的 OIDC 安全发布工作流（`publish.yml`）。
+
 ## [0.2.7] — 2026-12-05
 
 > **English summary** — This release fixes two defects that made the plugin broken *as

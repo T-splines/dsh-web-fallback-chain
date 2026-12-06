@@ -36,76 +36,59 @@ window.__ModuleLoader__.load({
     //
     // Rhythm: 24px between sections, 16px between fields, 8px between ladder rows.
     const CSS = [
-      // ── Root: owns the column width and the outer padding ──────────────────
-      //
-      // The host draws this card into a 960px flex section with `padding: 0`, so
-      // without this the copy runs edge to edge against the panel border and the
-      // right half of the row is empty. 640px is the reading width the product's own
-      // settings pages use.
-      '.wfb-root{display:block;max-width:640px;padding:4px 0 8px}',
+      // ── Root: owns the column width and outer breathing room ───────────────
+      '.wfb-root{display:block;max-width:680px;padding:8px 4px 24px;box-sizing:border-box}',
+      '.wfb-root *,.wfb-root *:before,.wfb-root *:after{box-sizing:border-box}',
       // ── Sections ──────────────────────────────────────────────────────────
-      '.wfb-sectionTitle{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary);margin:28px 0 12px;padding-top:16px;border-top:.5px solid var(--dsw-alias-border-l2);display:flex;align-items:center;gap:8px}',
-      // A short rule before the label turns the heading into a section marker without
-      // needing a heavier type treatment.
-      '.wfb-sectionTitle:before{content:"";width:10px;height:1.5px;background:var(--dsw-alias-label-tertiary);flex:none;border-radius:1px}',
+      '.wfb-sectionTitle{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary);margin:24px 0 10px;padding-top:16px;border-top:1px solid var(--dsw-alias-border-l2);display:flex;align-items:center;gap:8px}',
+      '.wfb-sectionTitle:before{content:"";width:12px;height:2px;background:var(--dsw-alias-label-tertiary);flex:none;border-radius:1px;opacity:.7}',
       '.wfb-sectionTitle:first-child{margin-top:0;padding-top:0;border-top:0}',
 
       // ── One labelled control ──────────────────────────────────────────────
-      '.wfb-field{display:block;margin:0 0 16px}',
-      '.wfb-label{display:block;font-size:13px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-primary);margin:0 0 6px}',
+      '.wfb-field{display:block;margin:0 0 14px}',
+      '.wfb-label{display:block;font-size:13px;font-weight:600;line-height:18px;color:var(--dsw-alias-label-primary);margin:0 0 6px}',
       '.wfb-hint{display:block;color:var(--dsw-alias-label-tertiary);margin:6px 0 0;font-size:12px;line-height:17px}',
-      '.wfb-note{display:block;color:var(--dsw-alias-label-tertiary);margin:20px 0 0;padding-top:14px;border-top:.5px solid var(--dsw-alias-border-l2);font-size:12px;line-height:17px}',
+      '.wfb-note{display:block;color:var(--dsw-alias-label-tertiary);margin:18px 0 0;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l2);font-size:12px;line-height:17px}',
 
-      // ── A switch row: label left, control right ───────────────────────────
-      '.wfb-toggle{display:block;margin:0 0 16px}',
-      '.wfb-toggleRow{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:13px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-primary)}',
+      // ── A switch row: framed card row (label left, control right) ─────────
+      '.wfb-toggle{display:block;margin:0 0 10px;padding:11px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}',
+      '.wfb-toggleRow{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:13px;font-weight:600;line-height:18px;color:var(--dsw-alias-label-primary)}',
 
-      // ── The ladder ────────────────────────────────────────────────────────
-      '.wfb-legs{list-style:none;margin:0;padding:0;display:block}',
-      '.wfb-leg{display:flex;align-items:center;gap:10px;padding:7px 8px 7px 0;border-radius:var(--dsw-radius-sm);min-height:34px}',
-      '.wfb-leg+.wfb-leg{border-top:.5px solid var(--dsw-alias-border-l2)}',
+      // ── The ladder: bordered surface card with clear affordance ───────────
+      '.wfb-legs{list-style:none;margin:0;padding:4px;display:block;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}',
+      '.wfb-leg{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--dsw-radius-sm);min-height:36px;transition:background .12s ease}',
+      '.wfb-leg+.wfb-leg{border-top:1px solid var(--dsw-alias-border-l2)}',
       '.wfb-leg:hover{background:var(--dsw-alias-interactive-bg-hover)}',
-      '.wfb-legNum{flex:none;width:18px;height:18px;border-radius:50%;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:1;display:inline-flex;align-items:center;justify-content:center}',
+      '.wfb-legNum{flex:none;width:20px;height:20px;border-radius:50%;background:var(--dsw-alias-bg-module-platform);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary,var(--dsw-alias-label-tertiary));font-size:11px;font-weight:600;line-height:1;display:inline-flex;align-items:center;justify-content:center}',
       '.wfb-legBody{display:flex;flex-direction:row;align-items:baseline;gap:10px;min-width:0;flex:1}',
-      '.wfb-legId{font-family:var(--ds-font-family-code);font-size:12px;line-height:17px;color:var(--dsw-alias-label-primary);white-space:nowrap;flex:none}',
+      '.wfb-legId{font-family:var(--ds-font-family-code);font-size:12px;font-weight:500;line-height:17px;color:var(--dsw-alias-label-primary);white-space:nowrap;flex:none}',
       '.wfb-legId:after{content:"";display:inline-block;width:1px;height:11px;background:var(--dsw-alias-border-l3);margin-left:10px;vertical-align:-1px}',
       '.wfb-legNote{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.wfb-legSkipped{opacity:.45}',
+      '.wfb-legSkipped{opacity:.48}',
       '.wfb-legSkipped .wfb-legNote{font-style:italic}',
 
-      // ── Reorder arrows: revealed on hover so the list stays calm ──────────
-      '.wfb-arrows{display:inline-flex;gap:2px;flex:none;opacity:0;transition:opacity .12s var(--ds-ease-in-out)}',
+      // ── Reorder arrows: softly visible for discoverability, full on hover ──
+      '.wfb-arrows{display:inline-flex;gap:3px;flex:none;opacity:.55;transition:opacity .12s var(--ds-ease-in-out)}',
       '.wfb-leg:hover .wfb-arrows,.wfb-leg:focus-within .wfb-arrows{opacity:1}',
       '.wfb-arrow{width:24px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--dsw-radius-sm);color:var(--dsw-alias-label-tertiary)}',
       '.wfb-arrow:hover:not(:disabled){background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-primary)}',
-      '.wfb-arrow:disabled{opacity:.25;cursor:default}',
+      '.wfb-arrow:disabled{opacity:.22;cursor:default}',
 
       // ── Inline text action ────────────────────────────────────────────────
-      '.wfb-link{color:var(--dsw-alias-state-business-primary);font:inherit;cursor:pointer;background:0 0;border:0;padding:0;margin:10px 0 0;font-size:12px;display:inline-block}',
+      '.wfb-link{color:var(--dsw-alias-state-business-primary);font:inherit;cursor:pointer;background:0 0;border:0;padding:0;margin:8px 0 0;font-size:12px;font-weight:500;display:inline-block}',
       '.wfb-link:hover{text-decoration:underline}',
-      // ── The degraded panel, shown when the real form cannot render ─────────
-      // ── Hidden but present ─────────────────────────────────────────────────
-      //
-      // `display:none` rather than not rendering. Removing the node changes the number
-      // of hooks in this component, which React rejects with #300/#311 — the failure
-      // that made this page vanish when a tagged domain was picked.
       '.wfb-hidden{display:none!important}',
 
-      // ── The mount list: one leg per line ───────────────────────────────────
-      //
-      // Rendered inline, five checkboxes with capability suffixes ran together
-      // ("deepseek-search-rich · searchdeepseek-fetch-rich · fetch") because each is an
-      // inline <label>. A grid puts one per row and keeps the ids aligned.
-      '.wfb-mount{display:grid;gap:7px;margin-top:2px}',
-      '.wfb-mount label{display:flex;align-items:center;gap:7px;font-size:13px;line-height:18px;cursor:pointer}',
+      // ── The mount list: compact 2-column card grid ────────────────────────
+      '.wfb-mount{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin-top:6px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}',
+      '.wfb-mount label{display:flex;align-items:center;gap:7px;font-size:12.5px;line-height:18px;cursor:pointer;min-width:0}',
       '.wfb-mount label:has(input:disabled){cursor:default;opacity:.5}',
 
       // ── Billing rows ───────────────────────────────────────────────────────
-      '.wfb-costRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}',
-      '.wfb-costRow:last-child{border-bottom:0}',
-      '.wfb-costId{font-family:var(--ds-font-family-code);font-size:12px;line-height:17px;color:var(--dsw-alias-label-primary)}',
+      '.wfb-costRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1);margin-top:6px}',
+      '.wfb-costId{font-family:var(--ds-font-family-code);font-size:12px;font-weight:500;line-height:17px;color:var(--dsw-alias-label-primary)}',
 
-      '.wfb-fallback{display:block;padding:14px 16px;border:.5px solid var(--dsw-alias-state-error-primary);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform)}',
+      '.wfb-fallback{display:block;padding:14px 16px;border:1px solid var(--dsw-alias-state-error-primary);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform)}',
       '.wfb-error{color:var(--dsw-alias-state-error-primary);margin:8px 0 0;font-family:var(--ds-font-family-code);font-size:12px;line-height:17px;word-break:break-word}',
     ].join('');
     const PLUGIN_ID = 'dsh-web-fallback-chain';

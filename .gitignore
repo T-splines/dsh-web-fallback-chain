@@ -17,3 +17,5 @@ credentials*
 secrets*
 .npmrc
 *.log
+ui-shots/
+
