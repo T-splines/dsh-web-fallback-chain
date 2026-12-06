@@ -80,6 +80,27 @@ export function applySearchChain(ctx, config) {
         return false
       }
     },
+    ready: async (llmProvider) => {
+      try {
+        const { order } = ordersFor({ query: '', llmProvider })
+        const { legs } = resolveLegs(ctx.web.searchProviders, order, CHAIN_SEARCH_PROVIDER_ID)
+        for (const leg of legs) {
+          try {
+            if (leg.provider.available() !== true) continue
+            if (typeof leg.provider.ready === 'function') {
+              if ((await leg.provider.ready(llmProvider)) === true) return true
+            } else {
+              return true
+            }
+          } catch {
+            // Try the next leg.
+          }
+        }
+        return false
+      } catch {
+        return false
+      }
+    },
     search: (request, signal) => {
       const { mode, order, relaxed, skippedForCost } = ordersFor(request)
       // Say it once in the host log when the cost preference had to give way,

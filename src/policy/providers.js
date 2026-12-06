@@ -58,6 +58,11 @@ export const DEFAULTS = {
     maxChars: { brief: 300, deep: 1200, list: 300, page: null },
     note: 'DeepSeek /v1/tools/search via dsh-web-providers: maps summary (600-800c), not just snippet, and keeps site_name',
   },
+  'deepseek-official': {
+    cost: 'free', quality: 8.5, requiresKey: 'DEEPSEEK_API_KEY', kinds: ['search'],
+    maxChars: { brief: 300, deep: 1200, list: 300, page: null },
+    note: 'DSH built-in DeepSeek server-side web_search (Anthropic Messages API): no per-search fee since 2026-11-18 (uses extra model tokens); works with DeepSeek account or DEEPSEEK_API_KEY',
+  },
   'deepseek-search-api': {
     cost: 'paid', quality: 9.0, requiresKey: 'DEEPSEEK_API_KEY', kinds: ['search'],
     maxChars: { brief: 300, deep: 1200, list: 300, page: null },

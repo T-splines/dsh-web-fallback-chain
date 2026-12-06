@@ -50,10 +50,10 @@ export const DEFAULT_MODE = 'brief'
  */
 export const DEFAULT_MODE_ORDERS = {
   search: {
-    brief: ['deepseek-search-rich', 'anysearch', 'tavily'],
-    deep: ['deepseek-search-rich', 'anysearch', 'tavily'],
-    list: ['deepseek-search-rich', 'anysearch', 'tavily'],
-    page: ['deepseek-search-rich', 'anysearch', 'tavily'],
+    brief: ['deepseek-search-rich', 'deepseek-official', 'anysearch', 'tavily'],
+    deep: ['deepseek-search-rich', 'deepseek-official', 'anysearch', 'tavily'],
+    list: ['deepseek-search-rich', 'deepseek-official', 'anysearch', 'tavily'],
+    page: ['deepseek-search-rich', 'deepseek-official', 'anysearch', 'tavily'],
   },
   fetch: {
     // Strictly by measured quality, descending, for every mode.

@@ -696,8 +696,8 @@ test('the fetch ladder offers an up and a down arrow per leg', () => {
   const { buttons } = renderArrows()
   // Every leg stays visible whatever freeOnly says — the switch skips billed legs at
   // call time, it does not rewrite or hide the ranking. So both full ladders render:
-  // fetch 4 + search 3 = 7 legs, two arrows each.
-  assert.equal(buttons.length, (4 + 3) * 2, 'two arrows per leg across both ladders')
+  // fetch 4 + search 4 = 8 legs, two arrows each.
+  assert.equal(buttons.length, (4 + 4) * 2, 'two arrows per leg across both ladders')
 })
 
 test('moving a leg down writes the new order', () => {

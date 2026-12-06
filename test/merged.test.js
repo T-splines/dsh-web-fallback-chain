@@ -118,7 +118,7 @@ test('no shipped default names a provider nothing can register', () => {
   // require it. Anything else in a default has to be a leg this package supplies,
   // or every call carries a noise `unregistered` attempt — which is what
   // trafilatura did until it was removed for needing a python sidecar.
-  const EXTERNAL = new Set(['http'])
+  const EXTERNAL = new Set(['http', 'deepseek-official'])
   const ctx = recordingCtx()
   apply(ctx, {})
   const own = new Set([...ctx.web.searchProviders.keys(), ...ctx.web.fetchProviders.keys()])
@@ -270,7 +270,7 @@ test('freeOnly still wins when a free leg can serve', async () => {
   const shipped = DEFAULT_MODE_ORDERS.search.brief
   const all = () => true
   const { order, relaxed, skippedForCost } = applyCostFloor(shipped, providers, true, all)
-  assert.deepEqual(order, ['anysearch', 'tavily'], 'the preference is honoured when it can be')
+  assert.deepEqual(order, ['deepseek-official', 'anysearch', 'tavily'], 'the preference is honoured when it can be')
   assert.equal(relaxed, false)
   assert.deepEqual(skippedForCost, ['deepseek-search-rich'])
 })

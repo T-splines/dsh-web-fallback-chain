@@ -138,7 +138,7 @@ window.__ModuleLoader__.load({
      */
     const LADDER = {
       fetch: ['anysearch', 'tavily', 'deepseek-fetch-rich', 'http'],
-      search: ['deepseek-search-rich', 'anysearch', 'tavily'],
+      search: ['deepseek-search-rich', 'deepseek-official', 'anysearch', 'tavily'],
     };
 
     /** Which legs cost money, so the preview can mark them and freeOnly can hide them. */
@@ -149,6 +149,7 @@ window.__ModuleLoader__.load({
       'http': { zh: '直接抓 HTML', en: 'plain HTML fetch' },
       'anysearch': { zh: 'AnySearch 提取', en: 'AnySearch extract' },
       'tavily': { zh: 'Tavily 提取（能取 PDF）', en: 'Tavily extract (handles PDFs)' },
+      'deepseek-official': { zh: 'DeepSeek 服务端搜索（免次费，耗模型 token）', en: 'DeepSeek server-side search (no per-call fee, uses model tokens)' },
       'deepseek-search-rich': { zh: 'DeepSeek 搜索（收费，给成段答案）', en: 'DeepSeek search (paid, returns prose)' },
       'deepseek-search-api': { zh: 'DeepSeek 搜索 API（收费）', en: 'DeepSeek Search API (paid)' },
       'deepseek-fetch-rich': { zh: 'DeepSeek 抓取（收费）', en: 'DeepSeek fetch (paid)' },
@@ -184,7 +185,7 @@ window.__ModuleLoader__.load({
       annotateFallback: 'Annotate fallbacks',
       annotateFallbackHint: 'When a later leg served, add one line saying which leg answered and why the earlier ones did not.',
       keyDeepseek: 'DeepSeek API key',
-      keyDeepseekHint: 'Used by the billed legs deepseek-search-rich / deepseek-fetch-rich. Leave empty and those legs stay unavailable.',
+      keyDeepseekHint: 'Used by deepseek-official (server-side search, no per-call fee) and the billed REST legs deepseek-search-rich / deepseek-fetch-rich.',
       keyAnysearch: 'AnySearch API key',
       keyAnysearchHint: 'Used by the free anysearch leg, for both search and fetch.',
       keyTavily: 'Tavily API key',
@@ -265,7 +266,7 @@ window.__ModuleLoader__.load({
       annotateFallback: '标注降级来源',
       annotateFallbackHint: '换了备选档时，在结果里附一行说明是哪一档给的、前面几档为什么没成。',
       keyDeepseek: 'DeepSeek API key',
-      keyDeepseekHint: '收费档 deepseek-search-rich / deepseek-fetch-rich 用这个。留空则这两档不可用。',
+      keyDeepseekHint: '免次费服务端搜索 deepseek-official 与收费档 deepseek-search-rich / deepseek-fetch-rich 共用此密钥（未登录账号时也能走官方服务端免费搜索）。',
       keyAnysearch: 'AnySearch API key',
       keyAnysearchHint: '免费档 anysearch 用这个，搜索与抓取都靠它。',
       keyTavily: 'Tavily API key',
@@ -702,6 +703,7 @@ window.__ModuleLoader__.load({
      */
     const COST_LEGS = [
       { id: 'deepseek-search-rich', cost: 'paid' },
+      { id: 'deepseek-official', cost: 'free' },
       { id: 'anysearch', cost: 'free' },
       { id: 'tavily', cost: 'free' },
       { id: 'deepseek-fetch-rich', cost: 'paid' },

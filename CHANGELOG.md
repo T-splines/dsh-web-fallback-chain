@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.9] - 2026-12-06
+
+> **English summary** — Integrates DSH's built-in `deepseek-official` server-side search provider (`web_search_20250305` via Anthropic-compatible Messages API, no per-search charge since 2026-11-18, works with either a DeepSeek account sign-in or `DEEPSEEK_API_KEY`) into the free tier of the search fallback ladder (`deepseek-search-rich → deepseek-official → anysearch → tavily`). Also teaches `runSearchChain()` and `search-chain.ready()` to respect async `provider.ready(llmProvider)` so unconfigured external providers are skipped cleanly without throwing.
+
+### 新增与优化
+
+- **接入 DeepSeek 服务端免次费搜索（`deepseek-official`）**：
+  - 依据 DeepSeek API 2026-11-18 计费调整，通过模型服务端触发的 `web_search`（DSH 内置 `deepseek-official`）工具调用本身免次费（仅计额外模型上下文 Token），且**无论是否登录 DeepSeek 账号，只要配置了 `DEEPSEEK_API_KEY` 指向官方端点即可自动触发**；而直调 `/v1/tools/search` 的 `deepseek-search-rich` 仍按次计费（5 元/千次）。
+  - 在策略元数据 `DEFAULTS` 中正式登记 `deepseek-official`（`cost: 'free'`），默认搜索梯队更新为 `deepseek-search-rich → deepseek-official → anysearch → tavily`：开启「仅使用免费工具」时自动跳过收费 REST 档，优先走免次费的 `deepseek-official`，不可用或无凭据时无缝回退至 `anysearch` → `tavily`。
+  - 设置页搜索梯队、计费覆盖列表与 `DEEPSEEK_API_KEY` 提示文案同步更新。
+- **支持宿主异步 `provider.ready(llmProvider)` 凭据检查**：
+  - DSH 内置 `deepseek-official` 的同步 `available()` 恒为 `true`，真正凭据存在性由异步 `ready(llmProvider)` 返回。`runSearchChain()` 与 `search-chain.ready()` 现均尊重 `ready()`，无 DeepSeek 凭据时直接跳过该档（记为 `WEB_PROVIDER_CREDENTIAL_MISSING`），避免白跑一次失败请求。
+
+### 测试
+
+- 新增 2 条 `ready()` 凭据跳过与委托回归测试，全部 **173/173** 单元测试通过。
+- 通过真实宿主 Playwright 暗/浅双主题视觉验收（零缺失 token、零水平溢出、零控制台错误）。
+
 ## [0.2.8] - 2026-12-06
 
 > **English summary** — Fixes four P0 runtime and settings-UI bugs: UI-saved API keys in `ctx.credentials` now warm and refresh the sync availability cache (`credentialSource`), `defaultMode` actually applies to unclassified URLs and search queries instead of being shadowed by a hard-coded `'brief'` default, `callJson()` keeps `response.text()` inside the timeout guard and distinguishes external aborts from timeouts, and the settings card accepts `minBodyChars = 0` while properly tracking, discarding, and disposing staged credential drafts. Also polishes the Web UI settings card styling (framed toggle cards, bordered fallback ladders, visible reorder arrows, two-column mount grid) with automated dark/light Playwright visual verification, and adopts the shared OIDC `publish.yml` workflow.

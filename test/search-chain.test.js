@@ -233,3 +233,32 @@ test('the config can be constructed with no fields at all', () => {
   // This is what the host does at mount. If it throws, the plugin never loads.
   assert.doesNotThrow(() => Config({}))
 })
+
+test('a leg whose ready() returns false is skipped without calling search()', async () => {
+  let called = false
+  const legs = [
+    {
+      label: 'deepseek-official',
+      provider: {
+        available: () => true,
+        ready: async () => false,
+        search: async () => { called = true; return result(1) },
+      },
+    },
+    { label: 'anysearch', provider: stub({ result: result(2) }) },
+  ]
+  const out = await runSearchChain(legs, [], { annotateFallback: true }, { ...req, llmProvider: 'other' })
+  assert.equal(called, false, 'search() must not be called when ready() returns false')
+  assert.equal(out.sources.length, 2)
+  assert.match(out.sources[0].snippet, /deepseek-official=unavailable\(WEB_PROVIDER_CREDENTIAL_MISSING\)/)
+})
+
+test('search-chain.ready() delegates to resolved legs and respects freeOnly', async () => {
+  const unreadyOfficial = { available: () => true, ready: async () => false, search: async () => result(1) }
+  const readyOfficial = { available: () => true, ready: async () => true, search: async () => result(1) }
+  const chainNone = mount({ freeOnly: true, defaultMode: 'brief' }, { 'deepseek-official': unreadyOfficial })
+  assert.equal(await chainNone.ready('deepseek-official'), false)
+  const chainReady = mount({ freeOnly: true, defaultMode: 'brief' }, { 'deepseek-official': readyOfficial })
+  assert.equal(await chainReady.ready('deepseek-official'), true)
+})
+

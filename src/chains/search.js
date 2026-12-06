@@ -112,6 +112,19 @@ export async function runSearchChain(legs, missing, options, request, signal) {
       attempts.push({ leg: leg.label, outcome: 'unavailable', code: 'WEB_PROVIDER_UNAVAILABLE' })
       continue
     }
+    if (typeof leg.provider.ready === 'function') {
+      let ready = false
+      try {
+        ready = (await leg.provider.ready(request?.llmProvider)) === true
+      } catch (error) {
+        attempts.push({ leg: leg.label, outcome: 'unavailable', code: codeOf(error), message: shorten(error?.message) })
+        continue
+      }
+      if (!ready) {
+        attempts.push({ leg: leg.label, outcome: 'unavailable', code: 'WEB_PROVIDER_CREDENTIAL_MISSING' })
+        continue
+      }
+    }
     try {
       const raw = await leg.provider.search(request, signal)
       const count = Array.isArray(raw?.sources) ? raw.sources.length : 0
