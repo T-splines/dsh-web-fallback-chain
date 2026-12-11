@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.10] - 2026-12-11
+
+> **English summary** — Ensures `capSources()` sets `truncated: true` whenever it trims search results or snippets so callers accurately observe truncation even when the upstream provider reported `truncated: false`.
+
+### 修复
+
+- **修正 `capSources()` 截断标记丢失**：当搜索结果条数或摘要被 `capSources()` 裁剪（`changed === true`）但上游返回 `truncated: false` 时，现正确返回 `truncated: true`，并补充回归单元测试（全部 **173/173** 单元测试通过）。
+
 ## [0.2.9] - 2026-12-06
 
 > **English summary** — Integrates DSH's built-in `deepseek-official` server-side search provider (`web_search_20250305` via Anthropic-compatible Messages API, no per-search charge since 2026-11-18, works with either a DeepSeek account sign-in or `DEEPSEEK_API_KEY`) into the free tier of the search fallback ladder (`deepseek-search-rich → deepseek-official → anysearch → tavily`). Also teaches `runSearchChain()` and `search-chain.ready()` to respect async `provider.ready(llmProvider)` so unconfigured external providers are skipped cleanly without throwing.
