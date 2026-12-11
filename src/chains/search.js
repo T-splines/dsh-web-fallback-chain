@@ -49,7 +49,7 @@ export function capSources(result, cap) {
     changed = true
     return { ...source, snippet: text, ...(source.text === undefined ? {} : { text }) }
   })
-  return changed ? { ...result, sources, truncated: result.truncated === true } : result
+  return changed ? { ...result, sources, truncated: true } : result
 }
 
 /**

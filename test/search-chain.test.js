@@ -124,9 +124,10 @@ test('resolveLegs refuses the chain including itself', () => {
 
 // ─── budget ─────────────────────────────────────────────────────────────────
 
-test('capSources truncates each source to the budget', () => {
-  const out = capSources(result(2, 1000), 300)
+test('capSources truncates each source to the budget and widens truncated to true', () => {
+  const out = capSources({ ...result(2, 1000), truncated: false }, 300)
   for (const s of out.sources) assert.equal(s.snippet.length, 301) // 300 + the ellipsis
+  assert.equal(out.truncated, true)
 })
 
 test('capSources leaves a result under budget untouched', () => {
