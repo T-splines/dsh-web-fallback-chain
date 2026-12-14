@@ -1,6 +1,6 @@
 {
   "name": "@magic6/dsh-web-fallback-chain",
-  "version": "0.2.10",
+  "version": "0.2.11",
   "description": "为 DeepSeek Harness 提供按质量排序、成本感知的网页搜索与抓取回退链——实测排序、free-only 开关、一个设置页。Ranked, cost-aware web search and fetch fallback chains for DSH.",
   "type": "module",
   "main": "src/index.js",
@@ -43,7 +43,7 @@
   ],
   "engines": {
     "node": ">=20.0.0",
-    "dsh": ">=0.2.1-0 <0.3.0-0"
+    "dsh": ">=0.2.1-0 <0.4.0-0"
   },
   "license": "MIT",
   "author": "T-splines",
@@ -56,9 +56,9 @@
     "url": "https://github.com/T-splines/dsh-web-fallback-chain/issues"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-web": ">=0.2.1-0 <0.3.0-0",
+    "@deepseek-ai/dsh-web": ">=0.2.1-0 <0.4.0-0",
     "@deepseek-ai/schemastery": ">=3.18.2 <4.0.0-0",
-    "@deepseek-ai/dsh-credentials": ">=0.2.1-0 <0.3.0-0"
+    "@deepseek-ai/dsh-credentials": ">=0.2.1-0 <0.4.0-0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-credentials": {

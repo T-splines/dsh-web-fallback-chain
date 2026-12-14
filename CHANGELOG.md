@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.11] - 2026-12-14
+
+> **English summary** — Declares compatibility with DeepSeek Harness `0.3.x` (`engines.dsh`, `@deepseek-ai/dsh-web`, and `@deepseek-ai/dsh-credentials` widened to `>=0.2.1-0 <0.4.0-0`) and verifies all 173 unit tests and dark/light host UI checks against `0.3.0-rc.2`.
+
+### 兼容与验证
+
+- **声明兼容 DSH `0.3.x`**：放宽 `engines.dsh` 与 `peerDependencies` 中 `@deepseek-ai/dsh-web`、`@deepseek-ai/dsh-credentials` 上限至 `<0.4.0-0`（适配 `0.3.0-rc.2`）。
+- **真宿主回归验证**：在独立隔离的 DSH `0.3.0-rc.2` 宿主环境中跑通全部 **173/173** 单元测试及 Playwright 深/浅双主题 UI 校验（零缺失 token、零溢出、零控制台报错）。
+
 ## [0.2.10] - 2026-12-11
 
 > **English summary** — Ensures `capSources()` sets `truncated: true` whenever it trims search results or snippets so callers accurately observe truncation even when the upstream provider reported `truncated: false`.
