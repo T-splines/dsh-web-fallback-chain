@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.12] - 2027-01-01
+
+> **English summary** — Declares compatibility with DeepSeek Harness `0.4.0` (`engines.dsh`, `@deepseek-ai/dsh-web`, and `@deepseek-ai/dsh-credentials` widened to `>=0.2.1-0 <0.4.1-0`, stopping before `0.4.1-alpha.1`) and verifies all 173 unit tests plus isolated DSH `0.4.0-rc.2` install/load smoke checks.
+
+### 兼容与验证
+
+- **声明兼容 DSH `0.4.0`（基于 `0.4.0-rc.2` 实测）**：将 `engines.dsh` 与 `peerDependencies` 中 `@deepseek-ai/dsh-web`、`@deepseek-ai/dsh-credentials` 的上限放宽至 `<0.4.1-0`（覆盖 `0.4.0-rc.2` 及 `0.4.0` 正式版，并在未验证的 `0.4.1-alpha.1` 分支前安全截断）。
+- **验证**：全部 **173/173** 单元测试通过，在隔离 DSH `0.4.0-rc.2` 宿主中完成 `dsh plugin add` 安装与配置加载冒烟验证（零报错、零未激活条目）。
+
 ## [0.2.11] - 2026-12-14
 
 > **English summary** — Declares compatibility with DeepSeek Harness `0.3.x` (`engines.dsh`, `@deepseek-ai/dsh-web`, and `@deepseek-ai/dsh-credentials` widened to `>=0.2.1-0 <0.4.0-0`) and verifies all 173 unit tests and dark/light host UI checks against `0.3.0-rc.2`.
